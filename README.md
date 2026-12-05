@@ -2,6 +2,9 @@
 a classic windows 95 lookalike desktop os simulation
 made by **gebe** for hack club :3
 
+## screenshot
+![Retro OS Screenshot](./screenshot.png)
+
 ---
 ## features
 * **windows that can drag:** u can open, close, drag, & stack multiple app windows

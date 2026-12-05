@@ -272,18 +272,115 @@ const calcDisplay = document.getElementById('calc-display');
 const calcButtons = document.querySelectorAll('.calc-btn');
 
 let currentCalc = '';
-calcButtons.forEach((btn) => {
+let isErrorState = false;
+
+function evaluateExpression(expr) {
+    if (!/^[0-9+\-*/.\s]+$/.test(expr)) {
+        throw new Error('invalid expression');
+    }
+
+    const tokens = [];
+    let numBuffer = '';
+
+    for (let i = 0; i < expr.length; i++) {
+        const ch = expr[i];
+        if (ch === ' ') continue;
+
+        const isUnaryMinus =
+        ch === '-' &&
+        (i === 0 || ['+', '-', '*', '/'].includes(expr[i - 1]));
+
+        if (ch >= '0' && ch <= '9' || ch === '.' || isUnaryMinus) {
+            numBuffer += ch;
+        } else if (['+', '-', '*', '/'].includes(ch)) {
+            if (numBuffer === '' || numBuffer === '-' || numBuffer === '.') {
+                throw new Error('syntax error');
+            }
+            tokens.push(parseFloat(numBuffer));
+            tokens.push(ch);
+            numBuffer = '';
+        }
+    }
+
+    if (numBuffer !== '') {
+        if (numBuffer === '-' || numBuffer === '.' || Number.isNaN(parseFloat(numBuffer))) {
+            throw new Error('syntax error');
+        }
+        tokens.push(parseFloat(numBuffer));
+    } else {
+        throw new Error('dangling operator');
+    }
+
+    const highPrecedence = [];
+    let i = 0;
+    while (i < tokens.length) {
+        const token = tokens[i];
+        if (token === '*' || token === '/') {
+            const left = highPrecedence.pop();
+            const right = tokens [i + 1];
+
+            if (typeof left !== 'number' || typeof right !== 'number') {
+                throw new Error ('SYNTAX_ERROR');
+            }
+            if (token === '/') {
+                if (right === 0) {
+                    throw new Error('DIV_ZERO');
+                }
+                highPrecedence.push(left / right);
+            } else {
+                highPrecedence.push(left * right);
+            }
+            i += 2;
+            } else {
+                highPrecedence.push(token);
+                i += 1;
+            }
+        }
+
+        let result = highPrecedence[0];
+        for (let j = 1; j < highPrecedence.length; j += 2) {
+            const op = highPrecedence[j];
+            const right = highPrecedence[j + 1];
+            if (op === '+') result += right;
+            if (op === '-') result -= right;
+        }
+
+        if(!Number.isFinite(result)) {
+            throw new Error('INFINITE')
+        }
+
+        return Number(result.toFixed(10)).toString();
+    }
+
+    calcButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
         const value = btn.dataset.value;
         if (value === 'C') {
             currentCalc = '';
+            isErrorState = false;
             calcDisplay.value = '';
-        } else if (value === '=') {
+            return
+        }
+
+        if (isErrorState) {
+            currentCalc = '';
+            isErrorState = false;
+        }
+        if (value === '=') {
+            if (currentCalc === '') return;
             try {
-                currentCalc = eval (currentCalc).toString();
+                currentCalc = evaluateExpression(currentCalc);
                 calcDisplay.value = currentCalc;
             } catch (error) {
-                calcDisplay.value = 'Error';
+                isErrorState = true;
+                currentCalc = '';
+                if(error.message === 'DIV_ZERO') {
+                    calcDisplay.value = 'error: don`t divide by 0 pls';
+                } else if (error.message === 'INFINITE') {
+                    calcDisplay.value = 'error: how did u get infiniet bro 😭🙏';
+                } else {
+                    calcDisplay.value = 'Error';
+                }
             }
         } else {
             currentCalc += value;
@@ -292,6 +389,7 @@ calcButtons.forEach((btn) => {
     
     });
 });
+
 
 const bgPicker = document.getElementById('bg-picker');
 const usernameInput = document.getElementById('username-input');
